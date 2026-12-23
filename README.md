@@ -4,6 +4,8 @@
 
 TailorBooking is a full-stack web application built with **Python (Flask)**, **Boto3**, **Amazon DynamoDB**, **Amazon SNS**, **AWS IAM Roles (EC2 Instance Profiles)**, and a modern responsive HTML5/CSS3/JavaScript interface. It runs out of the box in **Local Demo Mode** using persistent JSON storage (`instance/demo_data.json`) and seamlessly switches to **AWS Mode** on EC2 with zero code changes or hardcoded credentials.
 
+**Live Demo (Vercel):** [https://tailor-booking.vercel.app](https://tailor-booking.vercel.app)
+
 ---
 
 ## 1. Project Overview & Problem Statement
@@ -39,6 +41,20 @@ Traditional tailoring studios rely on paper registers and manual phone calls to 
 
 ---
 
+## Screenshots
+
+| Homepage Hero & Navigation | Quick Order Tracker & Signature Catalog |
+| :---: | :---: |
+| ![TailorBooking Homepage Hero](images/Screenshot%202026-12-23%20161316.png) | ![Quick Order Tracker and Signature Catalog](images/Screenshot%202026-12-23%20161402.png) |
+| **Featured Tailoring Services** | **Four-Step Atelier Journey** |
+| ![Featured Tailoring Services Cards](images/Screenshot%202026-12-23%20161426.png) | ![Four-Step Atelier Journey](images/Screenshot%202026-12-23%20161449.png) |
+| **Concierge Delivery Showcase** | **Master Cutters Showcase** |
+| ![Concierge Delivery and Pickup Scheduling](images/Screenshot%202026-12-23%20161510.png) | ![Master Cutters Showcase](images/Screenshot%202026-12-23%20161525.png) |
+| **Call-to-Action Banner** | **Footer & Cloud Architecture Summary** |
+| ![Begin Your Commission CTA Banner](images/Screenshot%202026-12-23%20161544.png) | ![Footer and Cloud Architecture](images/Screenshot%202026-12-23%20161619.png) |
+
+---
+
 ## 3. Technology Stack
 
 | Layer | Technology |
@@ -58,9 +74,12 @@ Traditional tailoring studios rely on paper registers and manual phone calls to 
 TailorBooking/
 ├── app.py                        # Single-file Flask backend (routes, APIs, DynamoDB, SNS, LocalJSONStore)
 ├── requirements.txt              # Python dependencies
+├── vercel.json                   # Vercel serverless routing config
 ├── .env.example                  # Non-secret environment variable template
 ├── .gitignore                    # Git ignore rules
 ├── README.md                     # Architecture, setup, and EC2 deployment guide
+│
+├── images/                       # Application screenshots used in README.md
 │
 ├── deploy/
 │   ├── iam-policy.json           # Least-privilege IAM policy for EC2 instance profile
