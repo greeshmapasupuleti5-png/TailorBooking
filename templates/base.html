@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}TailorBooking — Bespoke Tailoring &amp; Cloud Atelier{% endblock %}</title>
+  <meta name="description" content="{% block meta_desc %}Cloud-based bespoke tailoring appointments, custom order management, measurement vault, and garment delivery scheduling.{% endblock %}" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%231a1816'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Georgia,serif' font-size='26' fill='%23faf8f4'%3ETB%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container nav-inner">
+      <a href="{{ url_for('page_index') }}" class="brand" id="nav-brand">
+        <span class="brand-mark" aria-hidden="true">TB</span>
+        <span class="brand-text">
+          <span class="brand-name">TailorBooking</span>
+          <span class="brand-sub">Bespoke Cloud Atelier</span>
+        </span>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <ul class="nav-links" id="nav-links">
+          <li><a href="{{ url_for('page_index') }}" class="{% if request.endpoint == 'page_index' %}active{% endif %}">Home</a></li>
+          <li><a href="{{ url_for('page_services') }}" class="{% if request.endpoint == 'page_services' %}active{% endif %}">Services</a></li>
+          <li><a href="{{ url_for('page_appointments') }}" class="{% if request.endpoint == 'page_appointments' %}active{% endif %}">Appointments</a></li>
+          <li><a href="{{ url_for('page_orders') }}" class="{% if request.endpoint == 'page_orders' %}active{% endif %}">Orders</a></li>
+          <li><a href="{{ url_for('page_deliveries') }}" class="{% if request.endpoint == 'page_deliveries' %}active{% endif %}">Deliveries</a></li>
+          {% if current_user and current_user.role == 'admin' %}
+          <li><a href="{{ url_for('page_atelier') }}" class="{% if request.endpoint == 'page_atelier' %}active{% endif %}">Atelier Console</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="mode-indicator {% if app_mode == 'aws' %}aws{% endif %}" title="{% if app_mode == 'aws' %}Connected to Amazon DynamoDB & SNS ({{ aws_region }}){% else %}Running locally with persistent JSON storage{% endif %}">
+          <span class="dot" aria-hidden="true"></span>
+          {% if app_mode == 'aws' %}AWS Cloud{% else %}Local Demo{% endif %}
+        </span>
+
+        {% if current_user %}
+          <span class="user-pill" title="{{ current_user.email }}">
+            <span class="user-avatar">{{ current_user.name[:1] | upper }}</span>
+            <span>{{ current_user.name.split(' ')[0] }}</span>
+          </span>
+          <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+        {% else %}
+          <a href="{{ url_for('page_login') }}" class="btn btn-primary btn-sm" id="nav-signin-btn">Sign In</a>
+        {% endif %}
+
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% if error_banner %}
+      <div class="container" style="padding-top:1.5rem">
+        <div class="notice-banner">{{ error_banner }}</div>
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">TailorBooking</div>
+          <p style="font-size:0.86rem; max-width:300px; margin-bottom:0;">
+            Modern bespoke tailoring appointments, personal measurement profiles, order stage tracking, and white-glove garment delivery.
+          </p>
+        </div>
+        <div>
+          <h4>Atelier</h4>
+          <ul>
+            <li><a href="{{ url_for('page_services') }}">Tailoring Services</a></li>
+            <li><a href="{{ url_for('page_appointments') }}">Book a Fitting</a></li>
+            <li><a href="{{ url_for('page_orders') }}">Orders &amp; Measurements</a></li>
+            <li><a href="{{ url_for('page_deliveries') }}">Delivery Scheduling</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Studio Hours</h4>
+          <ul>
+            <li>Tue – Sun: 10:00 AM – 7:30 PM</li>
+            <li>Doorstep visits by booking</li>
+            <li>14 Lavelle Road, Bengaluru</li>
+            <li>concierge@tailorbooking.in</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Cloud Architecture</h4>
+          <ul>
+            <li>Backend: Python Flask &amp; Boto3</li>
+            <li>Database: Amazon DynamoDB</li>
+            <li>Alerts: Amazon SNS</li>
+            <li>Security: AWS IAM EC2 Profile</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 TailorBooking Atelier. All rights reserved.</span>
+        <span>Runtime Mode: <strong>{% if app_mode == 'aws' %}Amazon DynamoDB + SNS ({{ aws_region }}){% else %}Local Demo Mode (instance/demo_data.json){% endif %}</strong></span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast-stack" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    window.TB_USER = {{ (current_user or None) | tojson }};
+    window.TB_MODE = {{ app_mode | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

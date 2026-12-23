@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Environment & Local Secrets
+.env
+.env.local
+
+# Local Demo Storage (optional: keep empty dir tracked)
+instance/demo_data.json
+instance/*.tmp
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

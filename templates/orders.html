@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+{% block title %}Orders &amp; Measurement Vault — TailorBooking{% endblock %}
+{% block meta_desc %}Place bespoke tailoring orders, track every stage from fabric cutting to delivery, and manage reusable body measurement profiles.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Orders &amp; Measurements</span>
+    <h1>Tailoring Orders &amp; Fit Vault</h1>
+    <p>Place bespoke commissions linked to your saved body blocks and track live atelier progress from first cut to final pressing.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:2.25rem" data-tab-group>
+  <div class="container">
+    {% if not current_user %}
+    <div class="notice-banner">
+      <span><strong>Sign in to place orders and manage your measurement profiles.</strong> You can still track any order by code on the <a href="{{ url_for('page_index') }}" style="text-decoration:underline; font-weight:600">Home page</a>.</span>
+      <a href="{{ url_for('page_login') }}" class="btn btn-primary btn-sm">Sign In / Register</a>
+    </div>
+    {% endif %}
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab-target="orders-tab" id="tab-orders">Tailoring Orders</button>
+      <button type="button" class="tab-btn" data-tab-target="measurements-tab" id="tab-measurements">Measurement Profiles</button>
+    </div>
+
+    <!-- ORDERS TAB -->
+    <div id="orders-tab" class="tab-panel active">
+      <div class="split-layout">
+        <div class="card">
+          <div class="card-header">
+            <h3>Start a New Order</h3>
+            <span class="badge badge-info">8-Stage Tracking</span>
+          </div>
+          <form id="order-form" class="form-grid">
+            <div class="field">
+              <label for="ord-service">Garment / Service</label>
+              <select id="ord-service" class="select" required>
+                <option value="">Loading services…</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ord-fabric">Fabric &amp; Finish</label>
+              <select id="ord-fabric" class="select" required>
+                <option value="">Select a service first</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ord-tailor">Preferred Master Tailor</label>
+              <select id="ord-tailor" class="select">
+                {% for t in tailors %}
+                <option value="{{ t.tailor_id }}">{{ t.name }} — {{ t.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ord-measurement">Measurement Profile</label>
+              <select id="ord-measurement" class="select">
+                <option value="">To be measured at fitting</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ord-style">Style Preferences (collar, lapel, cuffs, monogram)</label>
+              <textarea id="ord-style" class="textarea" placeholder="e.g., Peak lapel, horn buttons, side tabs, subtle monogram on left cuff…"></textarea>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem 0.9rem; background:var(--bg-canvas); border-radius:var(--radius-sm); border:1px solid var(--border-hairline); font-size:0.88rem;">
+              <span>Estimated Total</span>
+              <strong id="ord-price-preview" style="font-family:var(--font-display); font-size:1.45rem;">—</strong>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="ord-submit-btn" {% if not current_user %}disabled{% endif %}>
+              Place Tailoring Order
+            </button>
+          </form>
+        </div>
+
+        <div>
+          <div class="card-header" style="border:none; padding:0; margin-bottom:1.15rem;">
+            <div>
+              <h2 style="font-size:1.8rem; margin:0;">
+                {% if current_user and current_user.role == 'admin' %}All Atelier Orders{% else %}Your Orders{% endif %}
+              </h2>
+              <p class="muted" style="font-size:0.86rem; margin:0.15rem 0 0;">Live progress from cutting table to delivery.</p>
+            </div>
+            <select id="ord-filter-status" class="select" style="width:165px;">
+              <option value="all">All Stages</option>
+              {% for stage in order_stages %}
+              <option value="{{ stage }}">{{ stage }}</option>
+              {% endfor %}
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div id="orders-list" class="record-list">
+            {% if current_user %}
+              <div class="card text-center"><span class="spinner"></span></div>
+            {% else %}
+              <div class="empty-state">
+                <h3>Sign in to view orders</h3>
+                <p>Your commissions and stage timelines appear here after sign-in.</p>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MEASUREMENTS TAB -->
+    <div id="measurements-tab" class="tab-panel">
+      <div class="split-layout">
+        <div class="card">
+          <div class="card-header">
+            <h3 id="msr-form-title">New Measurement Profile</h3>
+            <span class="badge badge-brass">Reusable</span>
+          </div>
+          <form id="msr-form" class="form-grid">
+            <input type="hidden" id="msr-edit-id" />
+            <div class="form-row-2">
+              <div class="field">
+                <label for="msr-label">Profile Label</label>
+                <input type="text" id="msr-label" class="input" placeholder="e.g. Formal Suit Block" required />
+              </div>
+              <div class="field">
+                <label for="msr-unit">Unit</label>
+                <select id="msr-unit" class="select">
+                  <option value="inches">Inches</option>
+                  <option value="cm">Centimeters</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label for="msr-chest">Chest</label><input type="number" step="0.1" id="msr-chest" class="input" placeholder="38.5" /></div>
+              <div class="field"><label for="msr-waist">Waist</label><input type="number" step="0.1" id="msr-waist" class="input" placeholder="32.0" /></div>
+              <div class="field"><label for="msr-hip">Hip</label><input type="number" step="0.1" id="msr-hip" class="input" placeholder="39.0" /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label for="msr-shoulder">Shoulder</label><input type="number" step="0.1" id="msr-shoulder" class="input" placeholder="17.5" /></div>
+              <div class="field"><label for="msr-sleeve">Sleeve</label><input type="number" step="0.1" id="msr-sleeve" class="input" placeholder="24.5" /></div>
+              <div class="field"><label for="msr-neck">Neck</label><input type="number" step="0.1" id="msr-neck" class="input" placeholder="15.5" /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label for="msr-inseam">Inseam</label><input type="number" step="0.1" id="msr-inseam" class="input" placeholder="30.0" /></div>
+              <div class="field"><label for="msr-outseam">Outseam</label><input type="number" step="0.1" id="msr-outseam" class="input" placeholder="40.0" /></div>
+              <div class="field"><label for="msr-jacket">Jacket Len</label><input type="number" step="0.1" id="msr-jacket" class="input" placeholder="29.0" /></div>
+            </div>
+            <div class="field">
+              <label for="msr-notes">Posture &amp; Ease Notes</label>
+              <textarea id="msr-notes" class="textarea" placeholder="Slope shoulder, preferred break, layering allowance…"></textarea>
+            </div>
+            <div style="display:flex; gap:0.6rem">
+              <button type="submit" class="btn btn-primary" style="flex:1" {% if not current_user %}disabled{% endif %}>Save Profile</button>
+              <button type="button" class="btn btn-secondary" id="msr-reset-btn">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <div>
+          <h2 style="font-size:1.8rem; margin-bottom:0.25rem;">Saved Measurement Profiles</h2>
+          <p class="muted" style="font-size:0.86rem; margin-bottom:1.25rem;">Attach any profile directly to future tailoring orders.</p>
+          <div id="msr-list" class="record-list">
+            {% if current_user %}
+              <div class="card text-center"><span class="spinner"></span></div>
+            {% else %}
+              <div class="empty-state"><h3>Sign in to access your measurement vault</h3></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const isAdmin = window.TB_USER && window.TB_USER.role === "admin";
+    let servicesCache = [];
+    let measurementsCache = [];
+    const params = new URLSearchParams(window.location.search);
+
+    async function loadServices() {
+      try {
+        const data = await TB.api("/api/services");
+        servicesCache = data.services || [];
+        const sel = document.getElementById("ord-service");
+        sel.innerHTML = servicesCache
+          .map((s) => `<option value="${TB.escapeHtml(s.service_id)}">${TB.escapeHtml(s.name)} — ${TB.formatINR(s.base_price)}</option>`)
+          .join("");
+        if (params.get("service")) sel.value = params.get("service");
+        syncServiceOptions();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    }
+
+    function syncServiceOptions() {
+      const sid = document.getElementById("ord-service").value;
+      const svc = servicesCache.find((s) => s.service_id === sid);
+      const fabricSel = document.getElementById("ord-fabric");
+      const priceEl = document.getElementById("ord-price-preview");
+      if (!svc) {
+        priceEl.textContent = "—";
+        return;
+      }
+      fabricSel.innerHTML = (svc.fabric_options || ["House Signature Fabric"])
+        .map((f) => `<option value="${TB.escapeHtml(f)}">${TB.escapeHtml(f)}</option>`)
+        .join("");
+      priceEl.textContent = TB.formatINR(svc.base_price);
+    }
+
+    document.getElementById("ord-service").addEventListener("change", syncServiceOptions);
+
+    async function loadMeasurements() {
+      if (!window.TB_USER) return;
+      const listEl = document.getElementById("msr-list");
+      const ordSel = document.getElementById("ord-measurement");
+      try {
+        const data = await TB.api("/api/measurements");
+        measurementsCache = data.measurements || [];
+        ordSel.innerHTML = `<option value="">To be measured at fitting</option>` +
+          measurementsCache.map((m) => `<option value="${TB.escapeHtml(m.profile_id)}">${TB.escapeHtml(m.label)} (${TB.escapeHtml(m.unit)})</option>`).join("");
+
+        if (!measurementsCache.length) {
+          listEl.innerHTML = `<div class="empty-state"><h3>No saved profiles yet</h3><p>Add your measurements once and reuse them across orders.</p></div>`;
+          return;
+        }
+        const fields = [
+          ["chest", "Chest"], ["waist", "Waist"], ["hip", "Hip"],
+          ["shoulder", "Shoulder"], ["sleeve", "Sleeve"], ["neck", "Neck"],
+          ["inseam", "Inseam"], ["outseam", "Outseam"], ["jacket_length", "Jacket"],
+        ];
+        listEl.innerHTML = measurementsCache.map((m) => `
+          <article class="record-card">
+            <div class="record-top">
+              <div>
+                <h3 style="margin:0">${TB.escapeHtml(m.label)}</h3>
+                <span class="muted" style="font-size:0.8rem">Updated ${TB.formatDateTime(m.updated_at)} &middot; Unit: ${TB.escapeHtml(m.unit)}</span>
+              </div>
+              <span class="badge badge-neutral">${TB.escapeHtml(m.profile_id)}</span>
+            </div>
+            <div class="measure-grid">
+              ${fields.filter(([k]) => m[k] !== null && m[k] !== undefined).map(([k, lbl]) => `
+                <div class="measure-cell"><span>${lbl}</span><strong>${m[k]}</strong></div>
+              `).join("")}
+            </div>
+            ${m.posture_notes ? `<p class="text-secondary" style="font-size:0.85rem; margin:0.4rem 0 0"><em>"${TB.escapeHtml(m.posture_notes)}"</em></p>` : ""}
+            <div class="record-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-msr-edit="${TB.escapeHtml(m.profile_id)}">Edit Profile</button>
+              <button type="button" class="btn btn-danger btn-sm" data-msr-del="${TB.escapeHtml(m.profile_id)}">Delete</button>
+            </div>
+          </article>
+        `).join("");
+
+        listEl.querySelectorAll("[data-msr-edit]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const m = measurementsCache.find((x) => x.profile_id === btn.dataset.msrEdit);
+            if (!m) return;
+            document.getElementById("msr-form-title").textContent = "Edit Measurement Profile";
+            document.getElementById("msr-edit-id").value = m.profile_id;
+            document.getElementById("msr-label").value = m.label || "";
+            document.getElementById("msr-unit").value = m.unit || "inches";
+            document.getElementById("msr-chest").value = m.chest ?? "";
+            document.getElementById("msr-waist").value = m.waist ?? "";
+            document.getElementById("msr-hip").value = m.hip ?? "";
+            document.getElementById("msr-shoulder").value = m.shoulder ?? "";
+            document.getElementById("msr-sleeve").value = m.sleeve ?? "";
+            document.getElementById("msr-neck").value = m.neck ?? "";
+            document.getElementById("msr-inseam").value = m.inseam ?? "";
+            document.getElementById("msr-outseam").value = m.outseam ?? "";
+            document.getElementById("msr-jacket").value = m.jacket_length ?? "";
+            document.getElementById("msr-notes").value = m.posture_notes || "";
+            window.scrollTo({ top: 180, behavior: "smooth" });
+          });
+        });
+
+        listEl.querySelectorAll("[data-msr-del]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Delete this measurement profile?")) return;
+            try {
+              await TB.api(`/api/measurements/${btn.dataset.msrDel}`, { method: "DELETE" });
+              TB.toast("Profile deleted.", "success");
+              loadMeasurements();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state"><p>${TB.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    async function loadOrders() {
+      if (!window.TB_USER) return;
+      const listEl = document.getElementById("orders-list");
+      const status = document.getElementById("ord-filter-status").value;
+      try {
+        const data = await TB.api(`/api/orders?status=${encodeURIComponent(status)}`);
+        const items = data.orders || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div class="empty-state"><h3>No orders found</h3><p>Start a bespoke garment order using the form on the left.</p></div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((o) => `
+          <article class="record-card">
+            <div class="record-top">
+              <div>
+                <span class="record-code">${TB.escapeHtml(o.order_code)}</span>
+                <h3 style="margin:0.35rem 0 0.1rem">${TB.escapeHtml(o.service_name)}</h3>
+                <span class="muted" style="font-size:0.84rem">
+                  ${isAdmin ? `<strong>${TB.escapeHtml(o.customer_name)}</strong> &middot; ` : ""}
+                  Fabric: ${TB.escapeHtml(o.fabric)} &middot; Tailor: ${TB.escapeHtml(o.tailor_name)}
+                </span>
+              </div>
+              <div class="text-right">
+                ${TB.badge(o.status)}
+                <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:600; margin-top:0.25rem">${TB.formatINR(o.price)}</div>
+              </div>
+            </div>
+            ${TB.renderPipeline(o.status)}
+            <div class="record-details">
+              <span><strong>Measurements:</strong> ${TB.escapeHtml(o.measurement_label || "At fitting")}</span>
+              <span><strong>Est. Ready:</strong> ${TB.formatDate(o.estimated_ready_date)}</span>
+              <span><strong>Placed:</strong> ${TB.formatDate(o.created_at)}</span>
+            </div>
+            ${o.style_prefs ? `<p class="text-secondary" style="font-size:0.85rem; margin:0.2rem 0 0"><strong>Style:</strong> ${TB.escapeHtml(o.style_prefs)}</p>` : ""}
+            <div class="record-actions">
+              ${isAdmin && o.status !== "Cancelled" ? `
+                <select class="select" style="width:170px; padding:0.38rem 0.6rem; font-size:0.8rem;" data-stage-select="${TB.escapeHtml(o.order_id)}">
+                  ${TB.ORDER_STAGES.map((st) => `<option value="${st}" ${st === o.status ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" data-stage-save="${TB.escapeHtml(o.order_id)}">Update Stage</button>
+              ` : ""}
+              ${o.status === "Ready" ? `
+                <a href="/deliveries?order=${encodeURIComponent(o.order_id)}" class="btn btn-brass btn-sm">Schedule Delivery</a>
+              ` : ""}
+              ${o.status === "Order Placed" ? `
+                <button type="button" class="btn btn-danger btn-sm" data-ord-cancel="${TB.escapeHtml(o.order_id)}">Cancel Order</button>
+              ` : ""}
+              ${(isAdmin || o.status === "Cancelled" || o.status === "Order Placed") ? `
+                <button type="button" class="btn btn-ghost btn-sm" data-ord-del="${TB.escapeHtml(o.order_id)}">Remove</button>
+              ` : ""}
+            </div>
+          </article>
+        `).join("");
+
+        listEl.querySelectorAll("[data-stage-save]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const oid = btn.dataset.stageSave;
+            const sel = listEl.querySelector(`[data-stage-select="${oid}"]`);
+            try {
+              await TB.api(`/api/orders/${oid}`, { method: "PUT", body: { status: sel.value } });
+              TB.toast(`Order updated to '${sel.value}' & SNS alert sent!`, "success");
+              loadOrders();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+
+        listEl.querySelectorAll("[data-ord-cancel]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Cancel this order?")) return;
+            try {
+              await TB.api(`/api/orders/${btn.dataset.ordCancel}`, { method: "PUT", body: { status: "Cancelled" } });
+              TB.toast("Order cancelled.", "success");
+              loadOrders();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+
+        listEl.querySelectorAll("[data-ord-del]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Permanently remove this order?")) return;
+            try {
+              await TB.api(`/api/orders/${btn.dataset.ordDel}`, { method: "DELETE" });
+              TB.toast("Order removed.", "success");
+              loadOrders();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state"><p>${TB.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    document.getElementById("order-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("ord-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await TB.api("/api/orders", {
+          method: "POST",
+          body: {
+            service_id: document.getElementById("ord-service").value,
+            fabric: document.getElementById("ord-fabric").value,
+            tailor_id: document.getElementById("ord-tailor").value,
+            measurement_profile_id: document.getElementById("ord-measurement").value,
+            style_prefs: document.getElementById("ord-style").value.trim(),
+          },
+        });
+        TB.toast(`${res.message} (SNS confirmation sent)`, "success");
+        document.getElementById("ord-style").value = "";
+        loadOrders();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("msr-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("msr-edit-id").value;
+      const payload = {
+        label: document.getElementById("msr-label").value.trim(),
+        unit: document.getElementById("msr-unit").value,
+        chest: document.getElementById("msr-chest").value,
+        waist: document.getElementById("msr-waist").value,
+        hip: document.getElementById("msr-hip").value,
+        shoulder: document.getElementById("msr-shoulder").value,
+        sleeve: document.getElementById("msr-sleeve").value,
+        neck: document.getElementById("msr-neck").value,
+        inseam: document.getElementById("msr-inseam").value,
+        outseam: document.getElementById("msr-outseam").value,
+        jacket_length: document.getElementById("msr-jacket").value,
+        posture_notes: document.getElementById("msr-notes").value.trim(),
+      };
+      try {
+        if (editId) {
+          await TB.api(`/api/measurements/${editId}`, { method: "PUT", body: payload });
+          TB.toast("Measurement profile updated.", "success");
+        } else {
+          await TB.api("/api/measurements", { method: "POST", body: payload });
+          TB.toast("Measurement profile saved.", "success");
+        }
+        resetMsrForm();
+        loadMeasurements();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    });
+
+    function resetMsrForm() {
+      document.getElementById("msr-form").reset();
+      document.getElementById("msr-edit-id").value = "";
+      document.getElementById("msr-form-title").textContent = "New Measurement Profile";
+    }
+
+    document.getElementById("msr-reset-btn").addEventListener("click", resetMsrForm);
+    document.getElementById("ord-filter-status").addEventListener("change", loadOrders);
+
+    loadServices();
+    loadMeasurements();
+    loadOrders();
+  })();
+</script>
+{% endblock %}

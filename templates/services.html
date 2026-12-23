@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Tailoring Services &amp; Fabrics — TailorBooking{% endblock %}
+{% block meta_desc %}Explore bespoke suits, embroidered sherwanis, silk evening gowns, custom dress shirts, trousers, and precision garment alterations.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Atelier Catalog</span>
+    <h1>Bespoke Services &amp; Alterations</h1>
+    <p>Filter by garment category, compare turnaround times and included private fittings, and launch directly into booking or ordering.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:2.75rem">
+  <div class="container">
+    <div class="filter-bar">
+      <div class="chip-group" id="category-chips" role="tablist" aria-label="Service categories">
+        <button type="button" class="chip active" data-category="all">All</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">
+        <input type="search" id="service-search" class="input" placeholder="Search garments or fabrics…" style="width:230px;" />
+        <select id="service-sort" class="select" style="width:170px;" aria-label="Sort services">
+          <option value="popular">Sort: Featured</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="duration">Fastest Turnaround</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="services-grid" class="grid grid-3">
+      <div class="card text-center" style="grid-column:1/-1; padding:3rem;"><span class="spinner"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Service Detail Modal -->
+<div class="modal-backdrop" id="service-modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="service-modal-title">Service Details</h3>
+      <button type="button" class="modal-close" onclick="TB.closeModal('service-modal')" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="service-modal-body"></div>
+    <div class="modal-footer" id="service-modal-footer"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    let activeCategory = "all";
+    let categoriesLoaded = false;
+
+    async function loadServices() {
+      const grid = document.getElementById("services-grid");
+      const q = document.getElementById("service-search").value.trim();
+      const sort = document.getElementById("service-sort").value;
+      const params = new URLSearchParams({ category: activeCategory, sort });
+      if (q) params.set("q", q);
+
+      try {
+        const data = await TB.api(`/api/services?${params.toString()}`);
+        if (!categoriesLoaded && data.categories) {
+          const chips = document.getElementById("category-chips");
+          data.categories.forEach((cat) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "chip";
+            btn.dataset.category = cat;
+            btn.textContent = cat;
+            btn.addEventListener("click", () => {
+              activeCategory = cat;
+              chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+              btn.classList.add("active");
+              loadServices();
+            });
+            chips.appendChild(btn);
+          });
+          chips.querySelector('[data-category="all"]').addEventListener("click", (e) => {
+            activeCategory = "all";
+            chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+            e.target.classList.add("active");
+            loadServices();
+          });
+          categoriesLoaded = true;
+        }
+
+        const list = data.services || [];
+        if (!list.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><h3>No services match your filter</h3><p>Try another category or clear your search query.</p></div>`;
+          return;
+        }
+
+        grid.innerHTML = list.map((s) => `
+          <article class="service-card">
+            <div class="service-media">
+              <img src="${TB.escapeHtml(s.image)}" alt="${TB.escapeHtml(s.name)}" loading="lazy" />
+              <span class="service-tag">${TB.escapeHtml(s.category)}</span>
+            </div>
+            <div class="service-body">
+              <h3>${TB.escapeHtml(s.name)}</h3>
+              <p class="service-desc">${TB.escapeHtml(s.description)}</p>
+              <div class="service-meta">
+                <span class="service-price">${TB.formatINR(s.base_price)} <small>base</small></span>
+                <span class="service-turnaround">${s.duration_days} days &middot; ${s.fittings_included} fitting${s.fittings_included === 1 ? "" : "s"}</span>
+              </div>
+              <div class="service-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-view-id="${TB.escapeHtml(s.service_id)}">Details</button>
+                <a href="/appointments?service=${encodeURIComponent(s.service_id)}" class="btn btn-primary btn-sm">Book Fitting</a>
+              </div>
+            </div>
+          </article>
+        `).join("");
+
+        grid.querySelectorAll("[data-view-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const svc = list.find((x) => x.service_id === btn.dataset.viewId);
+            if (!svc) return;
+            document.getElementById("service-modal-title").textContent = svc.name;
+            document.getElementById("service-modal-body").innerHTML = `
+              <img src="${TB.escapeHtml(svc.image)}" alt="${TB.escapeHtml(svc.name)}" style="width:100%; height:180px; object-fit:cover; border-radius:var(--radius-sm); margin-bottom:1rem;" />
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+                <span class="badge badge-brass">${TB.escapeHtml(svc.category)}</span>
+                <span class="badge badge-neutral">${svc.duration_days} days turnaround</span>
+                <span class="badge badge-neutral">${svc.fittings_included} private fitting${svc.fittings_included === 1 ? "" : "s"}</span>
+              </div>
+              <p class="text-secondary">${TB.escapeHtml(svc.description)}</p>
+              <h4 style="font-family:var(--font-sans); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin:1rem 0 0.5rem;">Available Fabrics &amp; Finishes</h4>
+              <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+                ${(svc.fabric_options || []).map((f) => `<span class="badge badge-info">${TB.escapeHtml(f)}</span>`).join("")}
+              </div>
+              <div style="margin-top:1.25rem; font-family:var(--font-display); font-size:1.8rem; font-weight:600;">
+                ${TB.formatINR(svc.base_price)} <span style="font-family:var(--font-sans); font-size:0.8rem; font-weight:400; color:var(--text-muted);">starting commission</span>
+              </div>
+            `;
+            document.getElementById("service-modal-footer").innerHTML = `
+              <a href="/orders?service=${encodeURIComponent(svc.service_id)}" class="btn btn-secondary">Start Order</a>
+              <a href="/appointments?service=${encodeURIComponent(svc.service_id)}" class="btn btn-primary">Book Private Fitting</a>
+            `;
+            TB.openModal("service-modal");
+          });
+        });
+      } catch (err) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><h3>Unable to load services</h3><p>${TB.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    let searchTimer;
+    document.getElementById("service-search").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadServices, 220);
+    });
+    document.getElementById("service-sort").addEventListener("change", loadServices);
+    loadServices();
+  })();
+</script>
+{% endblock %}

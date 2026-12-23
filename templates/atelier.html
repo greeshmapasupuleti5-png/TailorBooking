@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Atelier Operations Console — TailorBooking{% endblock %}
+{% block meta_desc %}Manage studio appointments, garment order pipeline stages, delivery dispatches, tailoring service catalog, and Amazon SNS notifications.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Atelier Administration</span>
+    <h1>Operations &amp; Cloud Console</h1>
+    <p>Oversee active commissions, confirm client fittings, dispatch couriers, curate the service catalog, and verify Amazon SNS notification delivery.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:2.25rem">
+  <div class="container">
+    {% if not current_user or current_user.role != 'admin' %}
+      <div class="empty-state">
+        <h3>Atelier Staff Access Required</h3>
+        <p>Please sign in with the Atelier Admin account (<code>admin@tailorbooking.in</code>) to manage studio operations, catalog services, and SNS notifications.</p>
+        <a href="{{ url_for('page_login') }}" class="btn btn-primary">Go to Sign In</a>
+      </div>
+    {% else %}
+      <!-- KPI Row -->
+      <div class="grid grid-4" style="margin-bottom:2rem" id="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">Active Orders</div><div class="kpi-value" id="kpi-active">—</div><div class="kpi-note" id="kpi-total-ord">Loading…</div></div>
+        <div class="kpi-card"><div class="kpi-label">Upcoming Fittings</div><div class="kpi-value" id="kpi-apts">—</div><div class="kpi-note">Pending &amp; Confirmed</div></div>
+        <div class="kpi-card"><div class="kpi-label">Pending Deliveries</div><div class="kpi-value" id="kpi-dels">—</div><div class="kpi-note">Scheduled &amp; In Transit</div></div>
+        <div class="kpi-card"><div class="kpi-label">Order Revenue</div><div class="kpi-value" id="kpi-rev">—</div><div class="kpi-note" id="kpi-notifs">SNS alerts logged</div></div>
+      </div>
+
+      <div data-tab-group>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab-target="console-overview">Pipeline &amp; Status</button>
+          <button type="button" class="tab-btn" data-tab-target="console-orders">Manage Orders</button>
+          <button type="button" class="tab-btn" data-tab-target="console-catalog">Catalog CRUD</button>
+          <button type="button" class="tab-btn" data-tab-target="console-sns">SNS Notifications</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="console-overview" class="tab-panel active">
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Order Stage Distribution</h3>
+                <span class="badge badge-info">Live</span>
+              </div>
+              <div id="stage-bars">Loading…</div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Cloud Runtime Health</h3>
+                <span class="badge {% if app_mode == 'aws' %}badge-ok{% else %}badge-warn{% endif %}">
+                  {% if app_mode == 'aws' %}AWS Live{% else %}Local Demo{% endif %}
+                </span>
+              </div>
+              <div id="health-details" style="font-size:0.88rem; display:grid; gap:0.55rem;">Loading…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Manage Orders Tab -->
+        <div id="console-orders" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <h3>All Client Orders</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="refresh-console-orders">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order Code</th>
+                    <th>Client &amp; Garment</th>
+                    <th>Tailor</th>
+                    <th>Est. Ready</th>
+                    <th>Value</th>
+                    <th>Stage</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="console-orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catalog CRUD Tab -->
+        <div id="console-catalog" class="tab-panel">
+          <div class="split-layout">
+            <div class="card">
+              <div class="card-header">
+                <h3>Add Tailoring Service</h3>
+              </div>
+              <form id="svc-create-form" class="form-grid">
+                <div class="field"><label for="svc-name">Service Name</label><input id="svc-name" class="input" placeholder="Bespoke Linen Bandhgala" required /></div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="svc-cat">Category</label>
+                    <select id="svc-cat" class="select">
+                      <option>Bespoke Suits</option>
+                      <option>Occasion &amp; Ethnic</option>
+                      <option>Shirts &amp; Trousers</option>
+                      <option>Alterations</option>
+                    </select>
+                  </div>
+                  <div class="field"><label for="svc-price">Base Price (₹)</label><input id="svc-price" type="number" class="input" min="100" required /></div>
+                </div>
+                <div class="form-row-2">
+                  <div class="field"><label for="svc-days">Turnaround Days</label><input id="svc-days" type="number" class="input" value="10" min="1" required /></div>
+                  <div class="field"><label for="svc-fittings">Fittings Included</label><input id="svc-fittings" type="number" class="input" value="1" min="0" max="5" /></div>
+                </div>
+                <div class="field">
+                  <label for="svc-img">Image Asset</label>
+                  <select id="svc-img" class="select">
+                    <option value="/static/images/service_suit.jpg">Bespoke Suit</option>
+                    <option value="/static/images/service_ethnic.jpg">Occasion / Sherwani</option>
+                    <option value="/static/images/service_gown.jpg">Silk Evening Gown</option>
+                    <option value="/static/images/service_shirt.jpg">Custom Shirts &amp; Swatches</option>
+                    <option value="/static/images/service_alteration.jpg">Master Tailoring / Alteration</option>
+                  </select>
+                </div>
+                <div class="field"><label for="svc-fabrics">Fabrics (comma separated)</label><input id="svc-fabrics" class="input" placeholder="Ivory Linen, Midnight Silk, Charcoal Wool" /></div>
+                <div class="field"><label for="svc-desc">Description</label><textarea id="svc-desc" class="textarea" placeholder="Describe construction, lining, and finish…"></textarea></div>
+                <button type="submit" class="btn btn-primary btn-block">Add Service</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Catalog Offerings</h3>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Service</th><th>Category</th><th>Price</th><th>Days</th><th></th></tr>
+                  </thead>
+                  <tbody id="console-svc-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SNS Notifications Tab -->
+        <div id="console-sns" class="tab-panel">
+          <div class="split-layout">
+            <div class="card">
+              <div class="card-header">
+                <h3>Dispatch Test Alert</h3>
+                <span class="badge badge-brass">Amazon SNS</span>
+              </div>
+              <form id="sns-test-form" class="form-grid">
+                <div class="field">
+                  <label for="sns-recipient">Recipient Email</label>
+                  <input id="sns-recipient" type="email" class="input" value="{{ current_user.email }}" required />
+                </div>
+                <div class="field">
+                  <label for="sns-message">Notification Payload</label>
+                  <textarea id="sns-message" class="textarea">TailorBooking atelier test alert — Amazon SNS notification pipeline verified.</textarea>
+                </div>
+                <button type="submit" class="btn btn-brass btn-block">Send Test Notification</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Notification Audit Feed</h3>
+                <button type="button" class="btn btn-secondary btn-sm" id="refresh-sns">Refresh</button>
+              </div>
+              <div id="sns-feed">Loading…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if current_user and current_user.role == 'admin' %}
+<script>
+  (() => {
+    async function loadStatsAndHealth() {
+      const [stats, health] = await Promise.all([TB.api("/api/stats"), TB.api("/api/health")]);
+      const k = stats.kpis;
+      document.getElementById("kpi-active").textContent = k.active_orders;
+      document.getElementById("kpi-total-ord").textContent = `${k.total_orders} total orders`;
+      document.getElementById("kpi-apts").textContent = k.upcoming_appointments;
+      document.getElementById("kpi-dels").textContent = k.pending_deliveries;
+      document.getElementById("kpi-rev").textContent = TB.formatINR(k.total_revenue);
+      document.getElementById("kpi-notifs").textContent = `${k.notifications_sent} SNS notifications`;
+
+      const maxVal = Math.max(1, ...Object.values(stats.stage_breakdown));
+      document.getElementById("stage-bars").innerHTML = TB.ORDER_STAGES.map((st) => {
+        const count = stats.stage_breakdown[st] || 0;
+        const pct = Math.round((count / maxVal) * 100);
+        return `
+          <div class="stage-bar-row">
+            <span>${TB.escapeHtml(st)}</span>
+            <div class="stage-bar-track"><div class="stage-bar-fill" style="width:${pct}%"></div></div>
+            <strong class="text-right">${count}</strong>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("health-details").innerHTML = `
+        <div><strong>Runtime Mode:</strong> ${TB.escapeHtml(health.mode.toUpperCase())}</div>
+        <div><strong>Storage Backend:</strong> ${TB.escapeHtml(health.storage.backend)}</div>
+        <div><strong>AWS Region:</strong> ${TB.escapeHtml(health.aws_region)}</div>
+        <div><strong>SNS Topic Configured:</strong> ${health.sns_configured ? "Yes (Live Publish)" : "Simulated Locally"}</div>
+        <div class="muted" style="font-size:0.82rem; margin-top:0.25rem; padding-top:0.5rem; border-top:1px solid var(--border-hairline)">${TB.escapeHtml(health.mode_reason)}</div>
+      `;
+    }
+
+    async function loadConsoleOrders() {
+      const data = await TB.api("/api/orders");
+      const tbody = document.getElementById("console-orders-tbody");
+      tbody.innerHTML = (data.orders || []).map((o) => `
+        <tr>
+          <td><span class="record-code">${TB.escapeHtml(o.order_code)}</span></td>
+          <td><strong>${TB.escapeHtml(o.service_name)}</strong><div class="muted" style="font-size:0.78rem">${TB.escapeHtml(o.customer_name)} &middot; ${TB.escapeHtml(o.fabric)}</div></td>
+          <td>${TB.escapeHtml(o.tailor_name)}</td>
+          <td>${TB.formatDate(o.estimated_ready_date)}</td>
+          <td>${TB.formatINR(o.price)}</td>
+          <td>
+            <select class="select" style="padding:0.35rem 0.5rem; font-size:0.78rem; min-width:140px;" data-c-stage="${TB.escapeHtml(o.order_id)}">
+              ${TB.ORDER_STAGES.map((st) => `<option value="${st}" ${st === o.status ? "selected" : ""}>${st}</option>`).join("")}
+              <option value="Cancelled" ${o.status === "Cancelled" ? "selected" : ""}>Cancelled</option>
+            </select>
+          </td>
+          <td><button type="button" class="btn btn-primary btn-sm" data-c-save="${TB.escapeHtml(o.order_id)}">Save</button></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("[data-c-save]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const oid = btn.dataset.cSave;
+          const st = tbody.querySelector(`[data-c-stage="${oid}"]`).value;
+          try {
+            await TB.api(`/api/orders/${oid}`, { method: "PUT", body: { status: st } });
+            TB.toast(`Order updated to ${st} & SNS event dispatched.`, "success");
+            loadStatsAndHealth();
+            loadNotifications();
+          } catch (err) {
+            TB.toast(err.message, "error");
+          }
+        });
+      });
+    }
+
+    async function loadCatalog() {
+      const data = await TB.api("/api/services");
+      const tbody = document.getElementById("console-svc-tbody");
+      tbody.innerHTML = (data.services || []).map((s) => `
+        <tr>
+          <td><strong>${TB.escapeHtml(s.name)}</strong></td>
+          <td><span class="badge badge-neutral">${TB.escapeHtml(s.category)}</span></td>
+          <td>${TB.formatINR(s.base_price)}</td>
+          <td>${s.duration_days}d</td>
+          <td class="text-right"><button type="button" class="btn btn-danger btn-sm" data-svc-del="${TB.escapeHtml(s.service_id)}">Delete</button></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("[data-svc-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("Remove this service from catalog?")) return;
+          try {
+            await TB.api(`/api/services/${btn.dataset.svcDel}`, { method: "DELETE" });
+            TB.toast("Service removed.", "success");
+            loadCatalog();
+            loadStatsAndHealth();
+          } catch (err) {
+            TB.toast(err.message, "error");
+          }
+        });
+      });
+    }
+
+    async function loadNotifications() {
+      const data = await TB.api("/api/notifications");
+      const feed = document.getElementById("sns-feed");
+      const items = data.notifications || [];
+      if (!items.length) {
+        feed.innerHTML = `<p class="muted">No notifications logged yet.</p>`;
+        return;
+      }
+      feed.innerHTML = items.map((n) => `
+        <div class="notif-item ${n.delivery_mode === "aws_sns_published" ? "aws" : ""}">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem; align-items:center;">
+            <strong>${TB.escapeHtml(n.subject)}</strong>
+            ${TB.badge(n.delivery_mode)}
+          </div>
+          <p class="text-secondary" style="font-size:0.86rem; margin:0.3rem 0 0">${TB.escapeHtml(n.message)}</p>
+          <div class="notif-meta">
+            <span><strong>Event:</strong> ${TB.escapeHtml(n.event_type)}</span>
+            <span><strong>To:</strong> ${TB.escapeHtml(n.recipient)}</span>
+            <span><strong>ID:</strong> <code>${TB.escapeHtml(n.sns_message_id)}</code></span>
+            <span>${TB.formatDateTime(n.created_at)}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("svc-create-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await TB.api("/api/services", {
+          method: "POST",
+          body: {
+            name: document.getElementById("svc-name").value.trim(),
+            category: document.getElementById("svc-cat").value,
+            base_price: Number(document.getElementById("svc-price").value),
+            duration_days: Number(document.getElementById("svc-days").value),
+            fittings_included: Number(document.getElementById("svc-fittings").value),
+            image: document.getElementById("svc-img").value,
+            fabric_options: document.getElementById("svc-fabrics").value,
+            description: document.getElementById("svc-desc").value.trim(),
+          },
+        });
+        TB.toast("New service added to catalog!", "success");
+        e.target.reset();
+        loadCatalog();
+        loadStatsAndHealth();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    });
+
+    document.getElementById("sns-test-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await TB.api("/api/notifications/test", {
+          method: "POST",
+          body: {
+            recipient: document.getElementById("sns-recipient").value.trim(),
+            message: document.getElementById("sns-message").value.trim(),
+          },
+        });
+        TB.toast(`Dispatched (${res.notification.delivery_mode})!`, "success");
+        loadNotifications();
+        loadStatsAndHealth();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    });
+
+    document.getElementById("refresh-console-orders").addEventListener("click", loadConsoleOrders);
+    document.getElementById("refresh-sns").addEventListener("click", loadNotifications);
+
+    loadStatsAndHealth();
+    loadConsoleOrders();
+    loadCatalog();
+    loadNotifications();
+  })();
+</script>
+{% endif %}
+{% endblock %}

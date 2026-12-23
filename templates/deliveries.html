@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block title %}Delivery &amp; Pickup Scheduling — TailorBooking{% endblock %}
+{% block meta_desc %}Schedule white-glove garment courier delivery, choose time windows, track dispatch status, or book an in-atelier pickup.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Concierge Dispatch</span>
+    <h1>Delivery &amp; Pickup Scheduling</h1>
+    <p>Choose your preferred delivery window for finished garments, update drop-off instructions, or switch to an in-atelier collection.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:2.75rem">
+  <div class="container">
+    {% if not current_user %}
+    <div class="notice-banner">
+      <span><strong>Sign in to schedule or track garment deliveries.</strong> Use your TailorBooking account to book a courier window.</span>
+      <a href="{{ url_for('page_login') }}" class="btn btn-primary btn-sm">Sign In / Register</a>
+    </div>
+    {% endif %}
+
+    <div class="split-layout">
+      <div class="card">
+        <div class="card-header">
+          <h3>Schedule Delivery</h3>
+          <span class="badge badge-ok">SNS Alerts</span>
+        </div>
+        <form id="del-form" class="form-grid">
+          <div class="field">
+            <label for="del-order">Order to Deliver</label>
+            <select id="del-order" class="select" required>
+              <option value="">{% if current_user %}Loading orders…{% else %}Sign in to select order{% endif %}</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="del-type">Delivery Method</label>
+            <select id="del-type" class="select" required>
+              {% for dt in delivery_types %}
+              <option value="{{ dt }}">{{ dt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="del-date">Preferred Date</label>
+              <input type="date" id="del-date" class="input" required />
+            </div>
+            <div class="field">
+              <label for="del-window">Time Window</label>
+              <select id="del-window" class="select" required>
+                {% for w in delivery_windows %}
+                <option value="{{ w }}">{{ w }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="del-address-wrap">
+            <label for="del-address">Delivery Address</label>
+            <input type="text" id="del-address" class="input" placeholder="Full street address, flat/building, city" />
+          </div>
+
+          <div class="field">
+            <label for="del-instructions">Special Handoff Instructions</label>
+            <textarea id="del-instructions" class="textarea" placeholder="Canvas suit bag, call on arrival, leave with concierge…"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="del-submit-btn" {% if not current_user %}disabled{% endif %}>
+            Confirm Delivery Slot
+          </button>
+        </form>
+      </div>
+
+      <div>
+        <div class="card-header" style="border:none; padding:0; margin-bottom:1.15rem;">
+          <div>
+            <h2 style="font-size:1.8rem; margin:0;">
+              {% if current_user and current_user.role == 'admin' %}All Scheduled Deliveries{% else %}Your Deliveries{% endif %}
+            </h2>
+            <p class="muted" style="font-size:0.86rem; margin:0.15rem 0 0;">Live courier tracking and rescheduling.</p>
+          </div>
+          <select id="del-filter-status" class="select" style="width:155px;">
+            <option value="all">All Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Picked Up">Picked Up</option>
+            <option value="In Transit">In Transit</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div id="del-list" class="record-list">
+          {% if current_user %}
+            <div class="card text-center"><span class="spinner"></span></div>
+          {% else %}
+            <div class="empty-state"><h3>Sign in to view deliveries</h3><p>Your courier tracking codes and time windows appear here.</p></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Reschedule Delivery Modal -->
+<div class="modal-backdrop" id="del-resched-modal" role="dialog" aria-modal="true" aria-labelledby="del-resched-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="del-resched-title">Reschedule Delivery Window</h3>
+      <button type="button" class="modal-close" onclick="TB.closeModal('del-resched-modal')" aria-label="Close">&times;</button>
+    </div>
+    <form id="del-resched-form">
+      <div class="modal-body form-grid">
+        <input type="hidden" id="dr-id" />
+        <div class="form-row-2">
+          <div class="field">
+            <label for="dr-date">New Date</label>
+            <input type="date" id="dr-date" class="input" required />
+          </div>
+          <div class="field">
+            <label for="dr-window">New Window</label>
+            <select id="dr-window" class="select" required>
+              {% for w in delivery_windows %}
+              <option value="{{ w }}">{{ w }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="dr-instructions">Instructions</label>
+          <textarea id="dr-instructions" class="textarea"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="TB.closeModal('del-resched-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const isAdmin = window.TB_USER && window.TB_USER.role === "admin";
+    const dateEl = document.getElementById("del-date");
+    const typeEl = document.getElementById("del-type");
+    const addrWrap = document.getElementById("del-address-wrap");
+    const params = new URLSearchParams(window.location.search);
+
+    dateEl.min = TB.todayISO(0);
+    dateEl.value = TB.todayISO(1);
+    document.getElementById("dr-date").min = TB.todayISO(0);
+    if (window.TB_USER && window.TB_USER.address) {
+      document.getElementById("del-address").value = window.TB_USER.address;
+    }
+
+    typeEl.addEventListener("change", () => {
+      addrWrap.style.display = typeEl.value === "In-Atelier Pickup" ? "none" : "flex";
+    });
+
+    async function loadOrderChoices() {
+      if (!window.TB_USER) return;
+      try {
+        const data = await TB.api("/api/orders");
+        const active = (data.orders || []).filter((o) => o.status !== "Cancelled");
+        const sel = document.getElementById("del-order");
+        if (!active.length) {
+          sel.innerHTML = `<option value="">No active orders available</option>`;
+          return;
+        }
+        sel.innerHTML = active
+          .map((o) => `<option value="${TB.escapeHtml(o.order_id)}">${TB.escapeHtml(o.order_code)} — ${TB.escapeHtml(o.service_name)} (${TB.escapeHtml(o.status)})</option>`)
+          .join("");
+        if (params.get("order")) sel.value = params.get("order");
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    }
+
+    async function loadDeliveries() {
+      if (!window.TB_USER) return;
+      const listEl = document.getElementById("del-list");
+      const status = document.getElementById("del-filter-status").value;
+      try {
+        const data = await TB.api(`/api/deliveries?status=${encodeURIComponent(status)}`);
+        const items = data.deliveries || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div class="empty-state"><h3>No deliveries scheduled</h3><p>Use the form to arrange pickup or white-glove delivery for an order.</p></div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((d) => `
+          <article class="record-card">
+            <div class="record-top">
+              <div>
+                <span class="record-code">${TB.escapeHtml(d.tracking_code)}</span>
+                <h3 style="margin:0.35rem 0 0.1rem">Order ${TB.escapeHtml(d.order_code)}</h3>
+                <span class="muted" style="font-size:0.84rem">
+                  ${isAdmin ? `<strong>${TB.escapeHtml(d.customer_name)}</strong> &middot; ` : ""}
+                  ${TB.escapeHtml(d.delivery_type)}
+                </span>
+              </div>
+              <div class="text-right">
+                ${TB.badge(d.status)}
+                <div style="font-size:0.84rem; font-weight:600; margin-top:0.35rem">${TB.formatDate(d.delivery_date)}</div>
+                <div class="muted" style="font-size:0.78rem">${TB.escapeHtml(d.time_window)}</div>
+              </div>
+            </div>
+            <div class="record-details">
+              <span><strong>Address:</strong> ${TB.escapeHtml(d.address)}</span>
+              <span><strong>Courier:</strong> ${TB.escapeHtml(d.courier_name || "Unassigned")}</span>
+            </div>
+            ${d.instructions ? `<p class="text-secondary" style="font-size:0.85rem; margin:0.2rem 0 0"><em>"${TB.escapeHtml(d.instructions)}"</em></p>` : ""}
+            <div class="record-actions">
+              ${d.status !== "Delivered" && d.status !== "Cancelled" ? `
+                <button type="button" class="btn btn-secondary btn-sm" data-dr-id="${TB.escapeHtml(d.delivery_id)}" data-date="${TB.escapeHtml(d.delivery_date)}" data-window="${TB.escapeHtml(d.time_window)}" data-inst="${TB.escapeHtml(d.instructions || "")}">Reschedule</button>
+              ` : ""}
+              ${isAdmin && d.status === "Scheduled" ? `
+                <button type="button" class="btn btn-primary btn-sm" data-del-status="${TB.escapeHtml(d.delivery_id)}" data-next="In Transit">Dispatch Courier</button>
+              ` : ""}
+              ${isAdmin && (d.status === "In Transit" || d.status === "Picked Up") ? `
+                <button type="button" class="btn btn-brass btn-sm" data-del-status="${TB.escapeHtml(d.delivery_id)}" data-next="Delivered">Mark Delivered</button>
+              ` : ""}
+              ${d.status !== "Delivered" && d.status !== "Cancelled" ? `
+                <button type="button" class="btn btn-danger btn-sm" data-del-status="${TB.escapeHtml(d.delivery_id)}" data-next="Cancelled">Cancel</button>
+              ` : ""}
+              <button type="button" class="btn btn-ghost btn-sm" data-del-remove="${TB.escapeHtml(d.delivery_id)}">Remove</button>
+            </div>
+          </article>
+        `).join("");
+
+        listEl.querySelectorAll("[data-dr-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.getElementById("dr-id").value = btn.dataset.drId;
+            document.getElementById("dr-date").value = btn.dataset.date;
+            document.getElementById("dr-window").value = btn.dataset.window;
+            document.getElementById("dr-instructions").value = btn.dataset.inst;
+            TB.openModal("del-resched-modal");
+          });
+        });
+
+        listEl.querySelectorAll("[data-del-status]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const payload = { status: btn.dataset.next };
+            if (btn.dataset.next === "In Transit") payload.courier_name = "Karthik S. (Atelier Concierge)";
+            try {
+              await TB.api(`/api/deliveries/${btn.dataset.delStatus}`, { method: "PUT", body: payload });
+              TB.toast(`Delivery updated to '${btn.dataset.next}' (SNS alert logged).`, "success");
+              loadDeliveries();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+
+        listEl.querySelectorAll("[data-del-remove]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Remove this delivery schedule?")) return;
+            try {
+              await TB.api(`/api/deliveries/${btn.dataset.delRemove}`, { method: "DELETE" });
+              TB.toast("Delivery removed.", "success");
+              loadDeliveries();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state"><p>${TB.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    document.getElementById("del-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("del-submit-btn");
+      btn.disabled = true;
+      try {
+        await TB.api("/api/deliveries", {
+          method: "POST",
+          body: {
+            order_id: document.getElementById("del-order").value,
+            delivery_type: typeEl.value,
+            delivery_date: dateEl.value,
+            time_window: document.getElementById("del-window").value,
+            address: document.getElementById("del-address").value.trim(),
+            instructions: document.getElementById("del-instructions").value.trim(),
+          },
+        });
+        TB.toast("Delivery scheduled & SNS confirmation dispatched!", "success");
+        document.getElementById("del-instructions").value = "";
+        loadDeliveries();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("del-resched-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await TB.api(`/api/deliveries/${document.getElementById("dr-id").value}`, {
+          method: "PUT",
+          body: {
+            delivery_date: document.getElementById("dr-date").value,
+            time_window: document.getElementById("dr-window").value,
+            instructions: document.getElementById("dr-instructions").value.trim(),
+          },
+        });
+        TB.closeModal("del-resched-modal");
+        TB.toast("Delivery window updated.", "success");
+        loadDeliveries();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    });
+
+    document.getElementById("del-filter-status").addEventListener("change", loadDeliveries);
+    loadOrderChoices();
+    loadDeliveries();
+  })();
+</script>
+{% endblock %}

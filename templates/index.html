@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}TailorBooking — Bespoke Tailoring Appointments, Orders &amp; Delivery{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <img src="{{ url_for('static', filename='images/hero_atelier.jpg') }}" alt="TailorBooking sunlit bespoke atelier cutting table with wool cloth and brass shears" class="hero-bg" />
+  <div class="hero-scrim" aria-hidden="true"></div>
+  <div class="container hero-content">
+    <span class="eyebrow">Private Fittings &middot; Bespoke Craft &middot; Concierge Delivery</span>
+    <h1>Garments cut to your life, tracked at every stitch.</h1>
+    <p class="lead">
+      Schedule private in-atelier or doorstep measurement visits, manage custom orders through every cutting and fitting stage, and arrange white-glove garment delivery with live alerts.
+    </p>
+    <div class="hero-cta">
+      <a href="{{ url_for('page_appointments') }}" class="btn btn-brass btn-lg" id="hero-book-btn">Book a Fitting</a>
+      <a href="{{ url_for('page_services') }}" class="btn btn-hero-outline btn-lg" id="hero-services-btn">Explore Services</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <strong>8+</strong>
+        <span>Bespoke Offerings</span>
+      </div>
+      <div class="hero-stat">
+        <strong>3</strong>
+        <span>Master Cutters</span>
+      </div>
+      <div class="hero-stat">
+        <strong>8-Stage</strong>
+        <span>Live Order Tracking</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tracker-strip" aria-label="Quick Order Tracking">
+  <div class="container">
+    <div class="tracker-strip-inner">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1.35rem; display:block; line-height:1.15;">Track a Garment Order</strong>
+        <span class="muted" style="font-size:0.84rem;">Try sample codes: <code>TB-2026-1041</code>, <code>TB-2026-1042</code>, or <code>TB-2026-1044</code></span>
+      </div>
+      <form class="tracker-form" id="home-tracker-form">
+        <label for="home-track-input" class="sr-only">Order code</label>
+        <input type="text" id="home-track-input" class="input" placeholder="Enter order code (e.g. TB-2026-1041)" required />
+        <button type="submit" class="btn btn-primary" id="home-track-btn">Track Order</button>
+      </form>
+    </div>
+    <div id="home-tracker-result" style="display:none"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-head-left">
+        <span class="eyebrow">Signature Catalog</span>
+        <h2>Crafted across formal, ceremonial &amp; everyday wardrobes</h2>
+      </div>
+      <a href="{{ url_for('page_services') }}" class="btn btn-secondary">View All Services</a>
+    </div>
+
+    <div class="grid grid-3">
+      {% for s in services %}
+      <article class="service-card">
+        <div class="service-media">
+          <img src="{{ s.image }}" alt="{{ s.name }}" loading="lazy" />
+          <span class="service-tag">{{ s.category }}</span>
+        </div>
+        <div class="service-body">
+          <h3>{{ s.name }}</h3>
+          <p class="service-desc">{{ s.description }}</p>
+          <div class="service-meta">
+            <span class="service-price">₹{{ "{:,.0f}".format(s.base_price) }} <small>starting</small></span>
+            <span class="service-turnaround">{{ s.duration_days }} days</span>
+          </div>
+          <div class="service-actions">
+            <a href="{{ url_for('page_appointments') }}?service={{ s.service_id }}" class="btn btn-primary btn-sm">Book Fitting</a>
+            <a href="{{ url_for('page_orders') }}?service={{ s.service_id }}" class="btn btn-secondary btn-sm">Start Order</a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section section-subtle">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-head-left">
+        <span class="eyebrow">The Journey</span>
+        <h2>Four thoughtful steps from cloth selection to doorstep</h2>
+      </div>
+    </div>
+
+    <div class="grid grid-4">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <h3>Book Your Fitting</h3>
+        <p class="text-secondary" style="font-size:0.9rem; margin:0;">
+          Choose a master tailor, pick an open slot with live conflict checking, and opt for our Lavelle Road atelier or a doorstep visit.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <h3>Save Measurements</h3>
+        <p class="text-secondary" style="font-size:0.9rem; margin:0;">
+          Store reusable measurement profiles for formal suits, shirts, and festive wear so repeat orders take seconds.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <h3>Track Craft Stages</h3>
+        <p class="text-secondary" style="font-size:0.9rem; margin:0;">
+          Follow your garment from Fabric Cut and Stitching through First Fitting and Quality Finishing with automated SNS alerts.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">04</div>
+        <h3>Schedule Delivery</h3>
+        <p class="text-secondary" style="font-size:0.9rem; margin:0;">
+          Pick a white-glove courier window or in-atelier pickup once ready, complete with live tracking codes and handoff confirmation.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="feature-split">
+      <div>
+        <img src="{{ url_for('static', filename='images/service_delivery.jpg') }}" alt="TailorBooking linen canvas garment suit bag and ribbon-tied shirt box ready for delivery" loading="lazy" />
+      </div>
+      <div>
+        <span class="eyebrow">Concierge Logistics</span>
+        <h2>Pressed, wrapped in breathable canvas, delivered on your schedule</h2>
+        <p class="text-secondary">
+          Finished garments never sit waiting for a callback. TailorBooking lets you choose exact courier delivery windows, update drop-off instructions, or reserve a private in-atelier collection.
+        </p>
+        <ul class="check-list">
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>White-glove atelier courier with garment bags and cedar hangers</span>
+          </li>
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Instant Amazon SNS notification when dispatched and delivered</span>
+          </li>
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Reschedule windows anytime before courier pickup</span>
+          </li>
+        </ul>
+        <a href="{{ url_for('page_deliveries') }}" class="btn btn-primary">Schedule a Delivery</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-subtle">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-head-left">
+        <span class="eyebrow">Master Cutters</span>
+        <h2>Led by craftspeople who sign every pattern</h2>
+      </div>
+    </div>
+
+    <div class="grid grid-3">
+      {% for t in tailors %}
+      <article class="tailor-card">
+        <div class="tailor-top">
+          <div class="tailor-monogram" aria-hidden="true">{{ t.initials }}</div>
+          <div>
+            <h3 style="margin-bottom:0.15rem;">{{ t.name }}</h3>
+            <span class="tailor-role">{{ t.title }}</span>
+          </div>
+        </div>
+        <p class="text-secondary" style="font-size:0.9rem; margin:0;">{{ t.bio }}</p>
+        <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-muted); padding-top:0.65rem; border-top:1px solid var(--border-hairline);">
+          <span>{{ t.experience_years }} yrs experience</span>
+          <span>&#9733; {{ t.rating }} &middot; {{ t.specialty }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section section-forest text-center">
+  <div class="container" style="max-width:680px">
+    <span class="eyebrow" style="color:#dbc294;">Begin Your Commission</span>
+    <h2 style="margin-bottom:1rem;">Ready for a fit that feels unmistakable?</h2>
+    <p style="color:rgba(250,248,244,0.82); margin-bottom:2rem;">
+      Reserve a private fitting slot in under a minute, or sign in to the Atelier Console to manage studio appointments, orders, deliveries, and AWS SNS alerts.
+    </p>
+    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:0.85rem;">
+      <a href="{{ url_for('page_appointments') }}" class="btn btn-brass btn-lg">Book Appointment</a>
+      <a href="{{ url_for('page_login') }}" class="btn btn-hero-outline btn-lg">Sign In / Register</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("home-tracker-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("home-track-input");
+    const box = document.getElementById("home-tracker-result");
+    const code = input.value.trim();
+    if (!code) return;
+
+    box.style.display = "block";
+    box.innerHTML = `<div class="tracker-result"><span class="spinner"></span> Looking up order <strong>${TB.escapeHtml(code)}</strong>…</div>`;
+
+    try {
+      const data = await TB.api(`/api/orders/track/${encodeURIComponent(code)}`);
+      const o = data.order;
+      const d = o.delivery;
+      box.innerHTML = `
+        <div class="tracker-result">
+          <div class="record-top">
+            <div>
+              <span class="record-code">${TB.escapeHtml(o.order_code)}</span>
+              <h3 style="margin:0.35rem 0 0.15rem">${TB.escapeHtml(o.service_name)}</h3>
+              <span class="muted" style="font-size:0.85rem">Master Tailor: ${TB.escapeHtml(o.tailor_name)} &middot; Fabric: ${TB.escapeHtml(o.fabric)}</span>
+            </div>
+            <div class="text-right">
+              ${TB.badge(o.status)}
+              <div class="muted" style="font-size:0.78rem; margin-top:0.35rem">Est. Ready: ${TB.formatDate(o.estimated_ready_date)}</div>
+            </div>
+          </div>
+          ${TB.renderPipeline(o.status)}
+          ${d ? `
+            <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border-hairline); display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.75rem; font-size:0.85rem;">
+              <span><strong>Delivery:</strong> ${TB.escapeHtml(d.delivery_type)} &middot; ${TB.formatDate(d.delivery_date)} (${TB.escapeHtml(d.time_window)})</span>
+              <span>${TB.badge(d.status)} &middot; Tracking: <code>${TB.escapeHtml(d.tracking_code)}</code></span>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div class="tracker-result" style="border-color:#e9c6c6; background:var(--status-bad-bg); color:var(--status-bad);">${TB.escapeHtml(err.message)}</div>`;
+    }
+  });
+</script>
+{% endblock %}

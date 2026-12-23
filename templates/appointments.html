@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% block title %}Appointments &amp; Private Fittings — TailorBooking{% endblock %}
+{% block meta_desc %}Schedule in-atelier or doorstep home-visit tailoring appointments with live slot availability checking and instant confirmation alerts.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Private Fittings</span>
+    <h1>Appointments &amp; Consultations</h1>
+    <p>Reserve an in-atelier session or doorstep home measurement visit. Live availability prevents double-booking with your chosen master cutter.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:2.75rem">
+  <div class="container">
+    {% if not current_user %}
+    <div class="notice-banner">
+      <span><strong>Sign in to book and manage appointments.</strong> Use your customer account or try the quick demo login on the Sign In page.</span>
+      <a href="{{ url_for('page_login') }}" class="btn btn-primary btn-sm">Sign In / Register</a>
+    </div>
+    {% endif %}
+
+    <div class="split-layout">
+      <!-- Booking Form -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Book a Fitting</h3>
+          <span class="badge badge-brass">Live Slots</span>
+        </div>
+
+        <form id="apt-form" class="form-grid">
+          <div class="field">
+            <label for="apt-service">Tailoring Service</label>
+            <select id="apt-service" class="select" required>
+              <option value="">Loading services…</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="apt-tailor">Master Tailor</label>
+            <select id="apt-tailor" class="select" required>
+              {% for t in tailors %}
+              <option value="{{ t.tailor_id }}">{{ t.name }} — {{ t.specialty }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="apt-date">Preferred Date</label>
+              <input type="date" id="apt-date" class="input" required />
+            </div>
+            <div class="field">
+              <label for="apt-visit-type">Visit Type</label>
+              <select id="apt-visit-type" class="select">
+                <option value="In-Atelier">In-Atelier</option>
+                <option value="Doorstep Home Visit">Doorstep Home Visit</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Time Slot <span id="slot-hint" class="muted" style="font-weight:400">(select date &amp; tailor)</span></label>
+            <div class="slot-grid" id="slot-grid">
+              {% for slot in time_slots %}
+              <button type="button" class="slot-btn" data-slot="{{ slot }}">{{ slot }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" id="apt-slot" required />
+          </div>
+
+          <div class="field" id="apt-address-wrap" style="display:none">
+            <label for="apt-address">Home Visit Address</label>
+            <input type="text" id="apt-address" class="input" placeholder="Full street address, apartment, landmark" />
+          </div>
+
+          <div class="field">
+            <label for="apt-notes">Fitting &amp; Fabric Notes (optional)</label>
+            <textarea id="apt-notes" class="textarea" placeholder="Preferred fabrics, occasion date, or fit preferences…"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="apt-submit-btn" {% if not current_user %}disabled{% endif %}>
+            Confirm Appointment
+          </button>
+        </form>
+      </div>
+
+      <!-- Appointments List -->
+      <div>
+        <div class="card-header" style="border:none; padding:0; margin-bottom:1.15rem;">
+          <div>
+            <h2 style="font-size:1.8rem; margin:0;">
+              {% if current_user and current_user.role == 'admin' %}All Studio Appointments{% else %}Your Appointments{% endif %}
+            </h2>
+            <p class="muted" style="font-size:0.86rem; margin:0.15rem 0 0;">Reschedule, cancel, or check confirmation status.</p>
+          </div>
+          <select id="apt-filter-status" class="select" style="width:155px;">
+            <option value="all">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div id="apt-list" class="record-list">
+          {% if current_user %}
+            <div class="card text-center"><span class="spinner"></span></div>
+          {% else %}
+            <div class="empty-state">
+              <h3>Your fitting calendar awaits</h3>
+              <p>Sign in to view upcoming appointments and live confirmation updates.</p>
+              <a href="{{ url_for('page_login') }}" class="btn btn-secondary">Go to Sign In</a>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Reschedule Modal -->
+<div class="modal-backdrop" id="reschedule-modal" role="dialog" aria-modal="true" aria-labelledby="reschedule-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="reschedule-title">Reschedule Appointment</h3>
+      <button type="button" class="modal-close" onclick="TB.closeModal('reschedule-modal')" aria-label="Close">&times;</button>
+    </div>
+    <form id="reschedule-form">
+      <div class="modal-body form-grid">
+        <input type="hidden" id="resched-id" />
+        <div class="form-row-2">
+          <div class="field">
+            <label for="resched-date">New Date</label>
+            <input type="date" id="resched-date" class="input" required />
+          </div>
+          <div class="field">
+            <label for="resched-slot">New Time Slot</label>
+            <select id="resched-slot" class="select" required>
+              {% for slot in time_slots %}
+              <option value="{{ slot }}">{{ slot }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="resched-notes">Notes</label>
+          <textarea id="resched-notes" class="textarea"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="TB.closeModal('reschedule-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save New Slot</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const isAdmin = window.TB_USER && window.TB_USER.role === "admin";
+    const dateInput = document.getElementById("apt-date");
+    const tailorInput = document.getElementById("apt-tailor");
+    const visitSelect = document.getElementById("apt-visit-type");
+    const addrWrap = document.getElementById("apt-address-wrap");
+    const slotHidden = document.getElementById("apt-slot");
+    const slotGrid = document.getElementById("slot-grid");
+    const params = new URLSearchParams(window.location.search);
+
+    dateInput.min = TB.todayISO(0);
+    dateInput.value = TB.todayISO(1);
+    document.getElementById("resched-date").min = TB.todayISO(0);
+
+    if (window.TB_USER && window.TB_USER.address) {
+      document.getElementById("apt-address").value = window.TB_USER.address;
+    }
+
+    visitSelect.addEventListener("change", () => {
+      addrWrap.style.display = visitSelect.value === "Doorstep Home Visit" ? "flex" : "none";
+    });
+
+    async function loadServicesSelect() {
+      try {
+        const data = await TB.api("/api/services");
+        const sel = document.getElementById("apt-service");
+        sel.innerHTML = data.services
+          .map((s) => `<option value="${TB.escapeHtml(s.service_id)}">${TB.escapeHtml(s.name)} (${TB.formatINR(s.base_price)})</option>`)
+          .join("");
+        if (params.get("service")) {
+          sel.value = params.get("service");
+        }
+      } catch (err) {
+        TB.toast("Could not load services: " + err.message, "error");
+      }
+    }
+
+    async function refreshAvailability() {
+      const tailorId = tailorInput.value;
+      const dateStr = dateInput.value;
+      if (!tailorId || !dateStr) return;
+      try {
+        const data = await TB.api(`/api/appointments/availability?tailor_id=${encodeURIComponent(tailorId)}&date=${encodeURIComponent(dateStr)}`);
+        const booked = new Set(data.booked_slots || []);
+        const btns = slotGrid.querySelectorAll(".slot-btn");
+        let stillValid = false;
+        btns.forEach((btn) => {
+          const isBooked = booked.has(btn.dataset.slot);
+          btn.disabled = isBooked;
+          if (isBooked) btn.classList.remove("selected");
+          if (btn.classList.contains("selected") && !isBooked) stillValid = true;
+        });
+        if (!stillValid) {
+          slotHidden.value = "";
+          const firstOpen = Array.from(btns).find((b) => !b.disabled);
+          if (firstOpen) {
+            firstOpen.classList.add("selected");
+            slotHidden.value = firstOpen.dataset.slot;
+          }
+        }
+        document.getElementById("slot-hint").textContent = booked.size
+          ? `(${booked.size} slot${booked.size === 1 ? "" : "s"} already booked)`
+          : "(all slots open)";
+      } catch (_) {}
+    }
+
+    slotGrid.querySelectorAll(".slot-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        slotGrid.querySelectorAll(".slot-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        slotHidden.value = btn.dataset.slot;
+      });
+    });
+
+    tailorInput.addEventListener("change", refreshAvailability);
+    dateInput.addEventListener("change", refreshAvailability);
+
+    async function loadAppointments() {
+      if (!window.TB_USER) return;
+      const listEl = document.getElementById("apt-list");
+      const status = document.getElementById("apt-filter-status").value;
+      try {
+        const data = await TB.api(`/api/appointments?status=${encodeURIComponent(status)}`);
+        const items = data.appointments || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div class="empty-state"><h3>No appointments found</h3><p>Use the booking form to reserve your next fitting slot.</p></div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((a) => `
+          <article class="record-card">
+            <div class="record-top">
+              <div>
+                <span class="record-code">${TB.escapeHtml(a.appointment_id)}</span>
+                <h3 style="margin:0.35rem 0 0.1rem">${TB.escapeHtml(a.service_name)}</h3>
+                <span class="muted" style="font-size:0.84rem">
+                  ${isAdmin ? `<strong>${TB.escapeHtml(a.customer_name)}</strong> &middot; ` : ""}
+                  With ${TB.escapeHtml(a.tailor_name)}
+                </span>
+              </div>
+              <div class="text-right">
+                ${TB.badge(a.status)}
+                <div style="font-size:0.84rem; font-weight:600; margin-top:0.35rem">${TB.formatDate(a.scheduled_date)} &middot; ${TB.escapeHtml(a.time_slot)}</div>
+              </div>
+            </div>
+            <div class="record-details">
+              <span><strong>Mode:</strong> ${TB.escapeHtml(a.visit_type)}</span>
+              <span><strong>Location:</strong> ${TB.escapeHtml(a.address || "Heritage Atelier")}</span>
+            </div>
+            ${a.notes ? `<p class="text-secondary" style="font-size:0.86rem; margin:0.25rem 0 0"><em>"${TB.escapeHtml(a.notes)}"</em></p>` : ""}
+            <div class="record-actions">
+              ${a.status !== "Cancelled" && a.status !== "Completed" ? `
+                <button type="button" class="btn btn-secondary btn-sm" data-resched="${TB.escapeHtml(a.appointment_id)}" data-date="${TB.escapeHtml(a.scheduled_date)}" data-slot="${TB.escapeHtml(a.time_slot)}" data-notes="${TB.escapeHtml(a.notes || "")}">Reschedule</button>
+              ` : ""}
+              ${isAdmin && a.status === "Pending" ? `
+                <button type="button" class="btn btn-primary btn-sm" data-status-id="${TB.escapeHtml(a.appointment_id)}" data-new-status="Confirmed">Confirm</button>
+              ` : ""}
+              ${isAdmin && a.status === "Confirmed" ? `
+                <button type="button" class="btn btn-brass btn-sm" data-status-id="${TB.escapeHtml(a.appointment_id)}" data-new-status="Completed">Mark Completed</button>
+              ` : ""}
+              ${a.status !== "Cancelled" && a.status !== "Completed" ? `
+                <button type="button" class="btn btn-danger btn-sm" data-status-id="${TB.escapeHtml(a.appointment_id)}" data-new-status="Cancelled">Cancel</button>
+              ` : ""}
+              <button type="button" class="btn btn-ghost btn-sm" data-delete-id="${TB.escapeHtml(a.appointment_id)}">Remove</button>
+            </div>
+          </article>
+        `).join("");
+
+        listEl.querySelectorAll("[data-resched]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.getElementById("resched-id").value = btn.dataset.resched;
+            document.getElementById("resched-date").value = btn.dataset.date;
+            document.getElementById("resched-slot").value = btn.dataset.slot;
+            document.getElementById("resched-notes").value = btn.dataset.notes;
+            TB.openModal("reschedule-modal");
+          });
+        });
+
+        listEl.querySelectorAll("[data-status-id]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              const res = await TB.api(`/api/appointments/${btn.dataset.statusId}`, {
+                method: "PUT",
+                body: { status: btn.dataset.newStatus },
+              });
+              TB.toast(`${res.message} (SNS alert logged)`, "success");
+              loadAppointments();
+              refreshAvailability();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+
+        listEl.querySelectorAll("[data-delete-id]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Remove this appointment record?")) return;
+            try {
+              const res = await TB.api(`/api/appointments/${btn.dataset.deleteId}`, { method: "DELETE" });
+              TB.toast(res.message, "success");
+              loadAppointments();
+              refreshAvailability();
+            } catch (err) {
+              TB.toast(err.message, "error");
+            }
+          });
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state"><p>${TB.escapeHtml(err.message)}</p></div>`;
+      }
+    }
+
+    document.getElementById("apt-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!slotHidden.value) {
+        TB.toast("Please pick an available time slot.", "warn");
+        return;
+      }
+      const btn = document.getElementById("apt-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await TB.api("/api/appointments", {
+          method: "POST",
+          body: {
+            service_id: document.getElementById("apt-service").value,
+            tailor_id: tailorInput.value,
+            scheduled_date: dateInput.value,
+            time_slot: slotHidden.value,
+            visit_type: visitSelect.value,
+            address: document.getElementById("apt-address").value.trim(),
+            notes: document.getElementById("apt-notes").value.trim(),
+          },
+        });
+        TB.toast("Appointment booked & SNS confirmation dispatched!", "success");
+        document.getElementById("apt-notes").value = "";
+        await refreshAvailability();
+        await loadAppointments();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("reschedule-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("resched-id").value;
+      try {
+        await TB.api(`/api/appointments/${id}`, {
+          method: "PUT",
+          body: {
+            scheduled_date: document.getElementById("resched-date").value,
+            time_slot: document.getElementById("resched-slot").value,
+            notes: document.getElementById("resched-notes").value.trim(),
+          },
+        });
+        TB.closeModal("reschedule-modal");
+        TB.toast("Appointment rescheduled & notification sent.", "success");
+        refreshAvailability();
+        loadAppointments();
+      } catch (err) {
+        TB.toast(err.message, "error");
+      }
+    });
+
+    document.getElementById("apt-filter-status").addEventListener("change", loadAppointments);
+
+    loadServicesSelect();
+    refreshAvailability();
+    loadAppointments();
+  })();
+</script>
+{% endblock %}
